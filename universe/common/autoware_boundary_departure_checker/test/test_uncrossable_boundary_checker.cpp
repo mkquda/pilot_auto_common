@@ -478,4 +478,39 @@ TEST(UncrossableBoundaryCheckerTest, TestZeroHeightThresholdUsesOriginalFootprin
   // Assert: the low boundary check is off, so the distance is 2.0 - 1.82 = 0.18.
   EXPECT_NEAR(result.lat_dist_to_uncrossable_bound, 0.18, 1e-6);
 }
+
+TEST(UncrossableBoundaryCheckerTest, TestHeightThresholdUpdateIsIgnored)
+{
+  // Arrange: construct with a threshold that treats the z = 0.0 border as low.
+  auto param = create_default_param();
+  param.low_boundary.height_threshold_m = 0.05;
+  param.low_boundary.footprint_offset.left_m = -0.1;
+  auto checker = create_default_checker(param, 0.0);
+  const auto traj = create_trajectory(0.0, -1.5, 0.0);
+  const auto ego_state = create_ego_state(traj, 0.0);
+
+  HysteresisState state;
+  const auto result_before_update = checker.update_departure_status(traj, ego_state, state);
+  EXPECT_NEAR(result_before_update.lat_dist_to_uncrossable_bound, 0.28, 1e-6);
+
+  // Act: a later update turns the threshold off and keeps the live offset.
+  auto updated_param = param;
+  updated_param.low_boundary.height_threshold_m = 0.0;
+  checker.update_parameters(updated_param);
+  const auto result_after_threshold_update =
+    checker.update_departure_status(traj, ego_state, state);
+
+  // Assert: the construction threshold still treats the border as low, so the distance stays
+  // 2.0 - 1.72 = 0.28.
+  EXPECT_NEAR(result_after_threshold_update.lat_dist_to_uncrossable_bound, 0.28, 1e-6);
+
+  // Act: a later update changes the live offset to -0.2 m and still asks for a threshold of 0.0.
+  updated_param.low_boundary.footprint_offset.left_m = -0.2;
+  checker.update_parameters(updated_param);
+  const auto result_after_offset_update = checker.update_departure_status(traj, ego_state, state);
+
+  // Assert: the new offset is applied and the construction threshold still treats the border as
+  // low, so the left side moves to Y = 1.62 and the distance is 2.0 - 1.62 = 0.38.
+  EXPECT_NEAR(result_after_offset_update.lat_dist_to_uncrossable_bound, 0.38, 1e-6);
+}
 }  // namespace autoware::boundary_departure_checker

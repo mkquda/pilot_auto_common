@@ -44,6 +44,8 @@ public:
 
   /**
    * @brief Update parameters for the checker.
+   * @details low_boundary.height_threshold_m keeps the value from construction. Other fields,
+   * including low_boundary.footprint_offset, are applied.
    * @param[in] param parameters
    */
   void update_parameters(const UncrossableBoundaryDepartureParam & param);

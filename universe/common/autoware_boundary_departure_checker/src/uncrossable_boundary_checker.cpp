@@ -53,8 +53,11 @@ UncrossableBoundaryChecker::UncrossableBoundaryChecker(
 
 void UncrossableBoundaryChecker::update_parameters(const UncrossableBoundaryDepartureParam & param)
 {
-  param_ = validate_param(param, vehicle_info_);
-  evaluator_ptr_->update_parameters(param);
+  auto updated_param = validate_param(param, vehicle_info_);
+  // The height threshold is taken at construction. A later update keeps that value.
+  updated_param.low_boundary.height_threshold_m = param_.low_boundary.height_threshold_m;
+  param_ = updated_param;
+  evaluator_ptr_->update_parameters(param_);
 }
 
 DepartureResult UncrossableBoundaryChecker::update_departure_status(

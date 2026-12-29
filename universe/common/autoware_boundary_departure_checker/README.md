@@ -38,7 +38,7 @@ The module uses a structured parameter configuration to define thresholds, footp
 3. **Boundary Extraction and Filtering:** Uncrossable boundaries (e.g., `road_border`) are extracted from the Lanelet2 map and stored in a spatial R-tree. Boundaries significantly above or below the vehicle's Z-axis height are filtered out to prevent false positives from overpasses.
 4. **Distance Calculation:** The system calculates the shortest lateral distance from the left and right footprint segments to the nearest filtered boundary.
    - At each trajectory point, the module takes the height of each boundary segment. The height is the segment z at the point closest to the trajectory point, minus the z of the trajectory point.
-   - If `low_boundary.height_threshold_m` is more than 0.0 and the height is less than it, the segment is a low boundary, for example a curb.
+   - If `low_boundary.height_threshold_m` is more than 0.0 and the height is less than it, the segment is a low boundary, for example a curb. The threshold is taken when the checker is constructed. A later parameter update does not change it.
    - The module measures a low boundary from the low boundary footprint, and any other boundary from the original footprint. It keeps the smaller distance.
    - A threshold of 0.0 turns this off. The module then measures every boundary from the original footprint.
    - The module selects the candidate segments with the original footprint. A positive offset makes the low boundary footprint larger, but it does not find a boundary that only the larger footprint is near.

@@ -60,9 +60,15 @@ public:
 
   /**
    * @brief Update parameters.
+   * @details low_boundary.height_threshold_m keeps the value from construction.
    * @param[in] param parameters
    */
-  void update_parameters(const UncrossableBoundaryDepartureParam & param) { param_ = param; }
+  void update_parameters(const UncrossableBoundaryDepartureParam & param)
+  {
+    const auto height_threshold_m = param_.low_boundary.height_threshold_m;
+    param_ = param;
+    param_.low_boundary.height_threshold_m = height_threshold_m;
+  }
 
 private:
   lanelet::LaneletMapPtr map_;
