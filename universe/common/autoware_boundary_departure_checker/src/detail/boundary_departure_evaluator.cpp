@@ -18,6 +18,7 @@
 #include "autoware/boundary_departure_checker/detail/severity_evaluator.hpp"
 
 #include <stdexcept>
+#include <vector>
 
 namespace autoware::boundary_departure_checker
 {
@@ -27,7 +28,6 @@ BoundaryDepartureEvaluator::BoundaryDepartureEvaluator(
 : map_(map),
   param_(param),
   vehicle_info_(vehicle_info),
-  rtree_(map, param.boundary_types_to_detect),
   high_rtree_(map, std::vector<SegmentWithIdx>{}),
   low_rtree_(map, std::vector<SegmentWithIdx>{})
 {
@@ -46,17 +46,16 @@ BoundaryDepartureEvaluator::BoundaryDepartureEvaluator(
   low_rtree_ = UncrossableBoundariesRTree(map_, split.low);
 }
 
-std::optional<Side<std::optional<DeparturePointPair>>> BoundaryDepartureEvaluator::evaluate(
-  const TrajectoryPoints & predicted_traj, const FootprintSideSegmentsArray & footprints_sides,
-  const FootprintSideSegmentsArray & low_boundary_footprints_sides,
-  const EgoDynamicState & ego_state) const
+std::optional<Side<std::optional<DeparturePointPair>>> BoundaryDepartureEvaluator::evaluate_tree(
+  const UncrossableBoundariesRTree & rtree, const TrajectoryPoints & predicted_traj,
+  const FootprintSideSegmentsArray & footprints_sides, const EgoDynamicState & ego_state) const
 {
-  if (predicted_traj.empty() || rtree_.empty()) {
+  if (rtree.empty()) {
     return std::nullopt;
   }
 
   const auto boundary_segments = boundary_segment_finder::get_boundary_segments(
-    rtree_, map_, param_, footprints_sides, predicted_traj, vehicle_info_.vehicle_height_m);
+    rtree, map_, param_, footprints_sides, predicted_traj, vehicle_info_.vehicle_height_m);
 
   if (boundary_segments.all_empty()) {
     return std::nullopt;
@@ -64,10 +63,24 @@ std::optional<Side<std::optional<DeparturePointPair>>> BoundaryDepartureEvaluato
 
   const auto projections_to_bound =
     boundary_segment_finder::get_closest_boundary_segments_from_side(
-      predicted_traj, boundary_segments, footprints_sides, low_boundary_footprints_sides,
-      param_.low_boundary.height_threshold_m);
+      predicted_traj, boundary_segments, footprints_sides);
 
   return severity_evaluator::evaluate_projections_severity(projections_to_bound, param_, ego_state);
+}
+
+std::optional<Side<std::optional<DeparturePointPair>>> BoundaryDepartureEvaluator::evaluate(
+  const TrajectoryPoints & predicted_traj, const FootprintSideSegmentsArray & footprints_sides,
+  const FootprintSideSegmentsArray & low_boundary_footprints_sides,
+  const EgoDynamicState & ego_state) const
+{
+  if (predicted_traj.empty() || (high_rtree_.empty() && low_rtree_.empty())) {
+    return std::nullopt;
+  }
+
+  const auto high_result = evaluate_tree(high_rtree_, predicted_traj, footprints_sides, ego_state);
+  const auto low_result =
+    evaluate_tree(low_rtree_, predicted_traj, low_boundary_footprints_sides, ego_state);
+  return severity_evaluator::combine_evaluation_results(high_result, low_result);
 }
 
 }  // namespace autoware::boundary_departure_checker

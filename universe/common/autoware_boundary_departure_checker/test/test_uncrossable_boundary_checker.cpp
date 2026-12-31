@@ -433,13 +433,13 @@ TEST(UncrossableBoundaryCheckerTest, TestInvalidFootprintOffsetThrowsOnUpdate)
  * -1.5 |  >>> stopped trajectory           ---> X
  *
  * The left side is at Y = -1.5 + 0.82 + 2.5 = 1.82 (half of the tread plus the left overhang).
- * The test vehicle is 0.128 m high, and the checker skips a border that is 0.128 m or more above
- * ego. So the tall border is at z = 0.1 and the height threshold is 0.05 m.
+ * The road is at z = 0.0, so a border at z = 0.1 has a height of 0.1 m. The height threshold is
+ * 0.05 m.
  */
 // clang-format on
 TEST(UncrossableBoundaryCheckerTest, TestLowBoundaryUsesFootprintOffset)
 {
-  // Arrange: a border at the ego z has a height of 0.0 m, lower than the 0.05 m threshold.
+  // Arrange: a border at the road z has a height of 0.0 m, lower than the 0.05 m threshold.
   auto param = create_default_param();
   param.low_boundary.height_threshold_m = 0.05;
   param.low_boundary.footprint_offset.left_m = -0.1;
@@ -457,7 +457,7 @@ TEST(UncrossableBoundaryCheckerTest, TestLowBoundaryUsesFootprintOffset)
 
 TEST(UncrossableBoundaryCheckerTest, TestTallBoundaryUsesOriginalFootprint)
 {
-  // Arrange: a border at z = 0.1 has a height of 0.1 m, not lower than the 0.05 m threshold.
+  // Arrange: a border at z = 0.1 has a height of 0.1 m above the road, not lower than 0.05 m.
   auto param = create_default_param();
   param.low_boundary.height_threshold_m = 0.05;
   param.low_boundary.footprint_offset.left_m = -0.1;
@@ -475,7 +475,7 @@ TEST(UncrossableBoundaryCheckerTest, TestTallBoundaryUsesOriginalFootprint)
 
 TEST(UncrossableBoundaryCheckerTest, TestZeroHeightThresholdUsesOriginalFootprint)
 {
-  // Arrange: the same border at the ego z as the low boundary test, but with a threshold of 0.0.
+  // Arrange: the same border at the road z as the low boundary test, but with a threshold of 0.0.
   auto param = create_default_param();
   param.low_boundary.height_threshold_m = 0.0;
   param.low_boundary.footprint_offset.left_m = -0.1;

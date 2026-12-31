@@ -131,6 +131,74 @@ Side<std::optional<DeparturePointPair>> evaluate_projections_severity(
     });
 }
 
+namespace
+{
+int severity_rank(const DepartureType departure_type)
+{
+  switch (departure_type) {
+    case DepartureType::CRITICAL:
+      return 2;
+    case DepartureType::NEAR_BOUNDARY:
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+bool is_preferred(const DeparturePointPair & candidate, const DeparturePointPair & current)
+{
+  const auto & candidate_pt = candidate.physical_departure_point;
+  const auto & current_pt = current.physical_departure_point;
+  const auto candidate_rank = severity_rank(candidate_pt.departure_type);
+  const auto current_rank = severity_rank(current_pt.departure_type);
+  if (candidate_rank != current_rank) {
+    return candidate_rank > current_rank;
+  }
+  // Hysteresis uses the kept critical point's time_from_start for the imminent ON-buffer bypass,
+  // so two CRITICAL results keep the earlier departure first.
+  if (candidate_pt.is_critical()) {
+    if (candidate_pt.time_from_start != current_pt.time_from_start) {
+      return candidate_pt.time_from_start < current_pt.time_from_start;
+    }
+    return candidate_pt.lat_dist < current_pt.lat_dist;
+  }
+  if (candidate_pt.lat_dist != current_pt.lat_dist) {
+    return candidate_pt.lat_dist < current_pt.lat_dist;
+  }
+  return candidate_pt.time_from_start < current_pt.time_from_start;
+}
+
+std::optional<DeparturePointPair> combine_side(
+  const std::optional<DeparturePointPair> & high_side,
+  const std::optional<DeparturePointPair> & low_side)
+{
+  if (!high_side.has_value()) {
+    return low_side;
+  }
+  if (!low_side.has_value()) {
+    return high_side;
+  }
+  return is_preferred(*low_side, *high_side) ? low_side : high_side;
+}
+}  // namespace
+
+std::optional<Side<std::optional<DeparturePointPair>>> combine_evaluation_results(
+  const std::optional<Side<std::optional<DeparturePointPair>>> & high_result,
+  const std::optional<Side<std::optional<DeparturePointPair>>> & low_result)
+{
+  if (!high_result.has_value()) {
+    return low_result;
+  }
+  if (!low_result.has_value()) {
+    return high_result;
+  }
+
+  Side<std::optional<DeparturePointPair>> combined;
+  combined.left = combine_side(high_result->left, low_result->left);
+  combined.right = combine_side(high_result->right, low_result->right);
+  return combined;
+}
+
 bool is_critical(const Side<std::optional<DeparturePointPair>> & evaluated_projections)
 {
   return evaluated_projections.any_of_side([](const auto & critical_pair_opt) {

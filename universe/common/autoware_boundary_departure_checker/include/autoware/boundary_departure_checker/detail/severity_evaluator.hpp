@@ -65,6 +65,19 @@ Side<std::optional<DeparturePointPair>> evaluate_projections_severity(
   const UncrossableBoundaryDepartureParam & param, const EgoDynamicState & ego_state);
 
 /**
+ * @brief Combine the high-tree and low-tree evaluation results.
+ * @details A missing pass is ignored. On each side, the more severe departure is kept. Two CRITICAL
+ * results keep the earlier departure, then the smaller lateral distance. Two NEAR_BOUNDARY results
+ * or two NONE results keep the smaller lateral distance, then the earlier departure.
+ * @param[in] high_result evaluation of the high tree with the full footprint
+ * @param[in] low_result evaluation of the low tree with the low boundary footprint
+ * @return combined result, or nullopt if both passes found nothing
+ */
+[[nodiscard]] std::optional<Side<std::optional<DeparturePointPair>>> combine_evaluation_results(
+  const std::optional<Side<std::optional<DeparturePointPair>>> & high_result,
+  const std::optional<Side<std::optional<DeparturePointPair>>> & low_result);
+
+/**
  * @brief Check if any side has a critical departure.
  * @param[in] evaluated_projections evaluated critical point pairs for both sides
  * @return true if critical

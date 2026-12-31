@@ -46,6 +46,8 @@ public:
 
   /**
    * @brief Evaluate boundary departure along a predicted trajectory.
+   * @details The high tree is searched with the full footprint, and the low tree with the low
+   * boundary footprint. An empty low tree is normal. The two pass results are combined.
    * @param[in] predicted_traj predicted trajectory
    * @param[in] footprints_sides side segments of footprints along trajectory
    * @param[in] low_boundary_footprints_sides side segments of the low boundary footprints along
@@ -81,10 +83,13 @@ public:
   [[nodiscard]] const UncrossableBoundariesRTree & low_rtree() const { return low_rtree_; }
 
 private:
+  [[nodiscard]] std::optional<Side<std::optional<DeparturePointPair>>> evaluate_tree(
+    const UncrossableBoundariesRTree & rtree, const TrajectoryPoints & predicted_traj,
+    const FootprintSideSegmentsArray & footprints_sides, const EgoDynamicState & ego_state) const;
+
   lanelet::LaneletMapPtr map_;
   UncrossableBoundaryDepartureParam param_;
   vehicle_info_utils::VehicleInfo vehicle_info_;
-  UncrossableBoundariesRTree rtree_;
   UncrossableBoundariesRTree high_rtree_;
   UncrossableBoundariesRTree low_rtree_;
 };

@@ -35,14 +35,14 @@ struct FootprintOffset
 
 /**
  * @brief Parameters for boundaries that are lower than a height threshold, such as curbs.
- * @details The boundary height is the boundary z at the point closest to the trajectory point,
- * minus the z of the trajectory point. height_threshold_m is applied when the checker is
- * constructed and is not changed by a later parameter update. footprint_offset stays live.
+ * @details The boundary height is the segment z minus the z of the associated lanelet centerline.
+ * height_threshold_m is applied when the checker is constructed and is not changed by a later
+ * parameter update. footprint_offset stays live.
  */
 struct LowBoundaryParam
 {
-  double height_threshold_m{0.0};  ///< a boundary lower than this height is a low boundary [m].
-                                   ///< Applied at checker construction; later updates are ignored
+  double height_threshold_m{0.0};    ///< a boundary lower than this height is a low boundary [m].
+                                     ///< Applied at checker construction; later updates are ignored
   FootprintOffset footprint_offset;  ///< footprint offset to use for low boundaries
 };
 
