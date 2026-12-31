@@ -14,10 +14,12 @@
 
 #include "autoware/boundary_departure_checker/detail/uncrossable_boundaries_rtree.hpp"
 
+#include "autoware/boundary_departure_checker/detail/boundary_height.hpp"
 #include "autoware/boundary_departure_checker/detail/conversion.hpp"
 
 #include <algorithm>
 #include <iterator>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -37,6 +39,16 @@ std::vector<SegmentWithIdx> create_local_segments(const lanelet::ConstLineString
   }
   return local_segments;
 }
+
+Segment3d to_segment_3d(const lanelet::LaneletMap & lanelet_map, const IdxForRTreeSegment & seg_id)
+{
+  const auto basic_ls = lanelet_map.lineStringLayer.get(seg_id.linestring_id).basicLineString();
+  return {
+    {basic_ls.at(seg_id.segment_start_idx).x(), basic_ls.at(seg_id.segment_start_idx).y(),
+     basic_ls.at(seg_id.segment_start_idx).z()},
+    {basic_ls.at(seg_id.segment_end_idx).x(), basic_ls.at(seg_id.segment_end_idx).y(),
+     basic_ls.at(seg_id.segment_end_idx).z()}};
+}
 }  // namespace
 
 UncrossableBoundariesRTree::UncrossableBoundariesRTree(
@@ -47,16 +59,22 @@ UncrossableBoundariesRTree::UncrossableBoundariesRTree(
     throw std::runtime_error("UncrossableBoundariesRTree: Map is NULL");
   }
 
-  std::vector<SegmentWithIdx> segments;
-  for (const auto & linestring : lanelet_map_ptr_->lineStringLayer) {
-    if (!is_uncrossable_type(boundary_types_to_detect, linestring)) {
-      continue;
-    }
+  build_rtree(collect_uncrossable_segments(*lanelet_map_ptr_, boundary_types_to_detect));
+}
 
-    auto local_segments = create_local_segments(linestring);
-    std::move(local_segments.begin(), local_segments.end(), std::back_inserter(segments));
+UncrossableBoundariesRTree::UncrossableBoundariesRTree(
+  lanelet::LaneletMapPtr lanelet_map_ptr, std::vector<SegmentWithIdx> segments)
+: lanelet_map_ptr_(std::move(lanelet_map_ptr))
+{
+  if (!lanelet_map_ptr_) {
+    throw std::runtime_error("UncrossableBoundariesRTree: Map is NULL");
   }
 
+  build_rtree(segments);
+}
+
+void UncrossableBoundariesRTree::build_rtree(const std::vector<SegmentWithIdx> & segments)
+{
   rtree_ =
     autoware::boundary_departure_checker::UncrossableBoundsRTree(segments.begin(), segments.end());
 }
@@ -97,6 +115,39 @@ bool UncrossableBoundariesRTree::is_uncrossable_type(
     type != no_type &&
     std::find(boundary_types_to_detect.begin(), boundary_types_to_detect.end(), type) !=
       boundary_types_to_detect.end());
+}
+
+std::vector<SegmentWithIdx> collect_uncrossable_segments(
+  const lanelet::LaneletMap & lanelet_map,
+  const std::vector<std::string> & boundary_types_to_detect)
+{
+  std::vector<SegmentWithIdx> segments;
+  for (const auto & linestring : lanelet_map.lineStringLayer) {
+    if (!UncrossableBoundariesRTree::is_uncrossable_type(boundary_types_to_detect, linestring)) {
+      continue;
+    }
+
+    auto local_segments = create_local_segments(linestring);
+    std::move(local_segments.begin(), local_segments.end(), std::back_inserter(segments));
+  }
+  return segments;
+}
+
+UncrossableSegmentsByHeight split_uncrossable_segments_by_height(
+  const lanelet::LaneletMap & lanelet_map, const std::vector<SegmentWithIdx> & segments,
+  const double height_threshold_m)
+{
+  UncrossableSegmentsByHeight split;
+  for (const auto & segment : segments) {
+    const auto classification = boundary_height::classify_segment(
+      lanelet_map, to_segment_3d(lanelet_map, segment.second), height_threshold_m);
+    if (classification.height_class == boundary_height::BoundaryHeightClass::LOW) {
+      split.low.push_back(segment);
+    } else {
+      split.high.push_back(segment);
+    }
+  }
+  return split;
 }
 
 }  // namespace autoware::boundary_departure_checker

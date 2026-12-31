@@ -24,7 +24,12 @@ namespace autoware::boundary_departure_checker
 BoundaryDepartureEvaluator::BoundaryDepartureEvaluator(
   const lanelet::LaneletMapPtr & map, const UncrossableBoundaryDepartureParam & param,
   const vehicle_info_utils::VehicleInfo & vehicle_info)
-: map_(map), param_(param), vehicle_info_(vehicle_info), rtree_(map, param.boundary_types_to_detect)
+: map_(map),
+  param_(param),
+  vehicle_info_(vehicle_info),
+  rtree_(map, param.boundary_types_to_detect),
+  high_rtree_(map, std::vector<SegmentWithIdx>{}),
+  low_rtree_(map, std::vector<SegmentWithIdx>{})
 {
   if (!map_) {
     throw std::runtime_error("BoundaryDepartureEvaluator: Map is NULL");
@@ -33,6 +38,12 @@ BoundaryDepartureEvaluator::BoundaryDepartureEvaluator(
   if (map_->lineStringLayer.empty()) {
     throw std::runtime_error("BoundaryDepartureEvaluator: Map without any linestrings.");
   }
+
+  const auto split = split_uncrossable_segments_by_height(
+    *map_, collect_uncrossable_segments(*map_, param_.boundary_types_to_detect),
+    param_.low_boundary.height_threshold_m);
+  high_rtree_ = UncrossableBoundariesRTree(map_, split.high);
+  low_rtree_ = UncrossableBoundariesRTree(map_, split.low);
 }
 
 std::optional<Side<std::optional<DeparturePointPair>>> BoundaryDepartureEvaluator::evaluate(
@@ -56,8 +67,7 @@ std::optional<Side<std::optional<DeparturePointPair>>> BoundaryDepartureEvaluato
       predicted_traj, boundary_segments, footprints_sides, low_boundary_footprints_sides,
       param_.low_boundary.height_threshold_m);
 
-  return severity_evaluator::evaluate_projections_severity(
-    projections_to_bound, param_, ego_state);
+  return severity_evaluator::evaluate_projections_severity(projections_to_bound, param_, ego_state);
 }
 
 }  // namespace autoware::boundary_departure_checker

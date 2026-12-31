@@ -70,11 +70,23 @@ public:
     param_.low_boundary.height_threshold_m = height_threshold_m;
   }
 
+  /**
+   * @brief High uncrossable segments built at construction.
+   */
+  [[nodiscard]] const UncrossableBoundariesRTree & high_rtree() const { return high_rtree_; }
+
+  /**
+   * @brief Low uncrossable segments built at construction.
+   */
+  [[nodiscard]] const UncrossableBoundariesRTree & low_rtree() const { return low_rtree_; }
+
 private:
   lanelet::LaneletMapPtr map_;
   UncrossableBoundaryDepartureParam param_;
   vehicle_info_utils::VehicleInfo vehicle_info_;
   UncrossableBoundariesRTree rtree_;
+  UncrossableBoundariesRTree high_rtree_;
+  UncrossableBoundariesRTree low_rtree_;
 };
 
 }  // namespace autoware::boundary_departure_checker

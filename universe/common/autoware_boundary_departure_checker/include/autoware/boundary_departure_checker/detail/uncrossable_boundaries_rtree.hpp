@@ -41,6 +41,14 @@ public:
     const std::vector<std::string> & boundary_types_to_detect);
 
   /**
+   * @brief Constructor that builds the R-tree from an explicit segment list.
+   * @param[in] lanelet_map_ptr map used later to recover 3D segments from ids
+   * @param[in] segments segments to index
+   */
+  UncrossableBoundariesRTree(
+    lanelet::LaneletMapPtr lanelet_map_ptr, std::vector<SegmentWithIdx> segments);
+
+  /**
    * @brief Retrieve a 3D line segment from the Lanelet2 map.
    * @param[in] seg_id identifier for the segment
    * @return corresponding 3D segment
@@ -73,9 +81,43 @@ public:
     const lanelet::ConstLineString3d & ls);
 
 private:
+  void build_rtree(const std::vector<SegmentWithIdx> & segments);
+
   autoware::boundary_departure_checker::UncrossableBoundsRTree rtree_;
   lanelet::LaneletMapPtr lanelet_map_ptr_;
 };
+
+/**
+ * @brief Uncrossable segments grouped by the load-time height class.
+ */
+struct UncrossableSegmentsByHeight
+{
+  std::vector<SegmentWithIdx> high;  ///< segments that use the full footprint
+  std::vector<SegmentWithIdx> low;   ///< segments that use the shrunk footprint
+};
+
+/**
+ * @brief Collect every uncrossable segment from the map lineStringLayer.
+ * @param[in] lanelet_map map that holds the line strings
+ * @param[in] boundary_types_to_detect list of boundary type names to consider as uncrossable
+ * @return uncrossable segments with their line-string ids
+ */
+[[nodiscard]] std::vector<SegmentWithIdx> collect_uncrossable_segments(
+  const lanelet::LaneletMap & lanelet_map,
+  const std::vector<std::string> & boundary_types_to_detect);
+
+/**
+ * @brief Split uncrossable segments into high and low lists with classify_segment().
+ * @details A threshold that is not more than 0.0, a failed road lookup, or an empty laneletLayer
+ * puts the segment in the high list.
+ * @param[in] lanelet_map map used for the road lookup
+ * @param[in] segments uncrossable segments to classify
+ * @param[in] height_threshold_m height at or above which a segment is high [m]
+ * @return high and low segment lists
+ */
+[[nodiscard]] UncrossableSegmentsByHeight split_uncrossable_segments_by_height(
+  const lanelet::LaneletMap & lanelet_map, const std::vector<SegmentWithIdx> & segments,
+  double height_threshold_m);
 
 }  // namespace autoware::boundary_departure_checker
 

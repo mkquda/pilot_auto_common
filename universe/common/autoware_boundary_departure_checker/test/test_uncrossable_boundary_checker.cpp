@@ -18,6 +18,7 @@
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 
 #include <gtest/gtest.h>
+#include <lanelet2_core/primitives/Lanelet.h>
 
 #include <memory>
 #include <stdexcept>
@@ -57,13 +58,24 @@ UncrossableBoundaryChecker create_default_checker(
     0.70    // min_steer_angle [rad]
   );
 
-  // 2. Create a LaneletMap with a straight road border at Y = 2.0
+  // 2. Create a LaneletMap with a straight road border at Y = 2.0 and a road at z = 0.0.
+  // The border sits on the left bound, so the load-time lookup can associate it with the road.
   auto map = std::make_shared<lanelet::LaneletMap>();
   lanelet::Point3d p1(lanelet::utils::getId(), -100.0, 2.0, border_z);
   lanelet::Point3d p2(lanelet::utils::getId(), 100.0, 2.0, border_z);
   lanelet::LineString3d boundary_ls(lanelet::utils::getId(), {p1, p2});
   boundary_ls.attributes()[lanelet::AttributeName::Type] = "road_border";
   map->add(boundary_ls);
+
+  lanelet::Point3d left0(lanelet::utils::getId(), -100.0, 2.0, 0.0);
+  lanelet::Point3d left1(lanelet::utils::getId(), 100.0, 2.0, 0.0);
+  lanelet::Point3d right0(lanelet::utils::getId(), -100.0, -2.0, 0.0);
+  lanelet::Point3d right1(lanelet::utils::getId(), 100.0, -2.0, 0.0);
+  lanelet::LineString3d left(lanelet::utils::getId(), {left0, left1});
+  lanelet::LineString3d right(lanelet::utils::getId(), {right0, right1});
+  lanelet::Lanelet road(lanelet::utils::getId(), left, right);
+  road.attributes()[lanelet::AttributeName::Subtype] = "road";
+  map->add(road);
 
   return {map, param, vehicle_info};
 }
