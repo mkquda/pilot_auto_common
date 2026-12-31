@@ -16,11 +16,15 @@
 
 #include <autoware/lanelet2_utils/kind.hpp>
 
+#include <boost/functional/hash.hpp>
+
 #include <lanelet2_core/geometry/BoundingBox.h>
 #include <lanelet2_core/geometry/LineString.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <limits>
 #include <optional>
 #include <vector>
@@ -140,6 +144,42 @@ std::vector<std::vector<RoadUnderPoint>> group_roads_by_level(
   return groups;
 }
 
+std::uint64_t bits_of(const double value)
+{
+  std::uint64_t bits = 0;
+  static_assert(sizeof(bits) == sizeof(value));
+  std::memcpy(&bits, &value, sizeof(bits));
+  return bits;
+}
+
+SegmentHeightClassification classify_from_roads(
+  const Segment3d & segment, const std::optional<RoadUnderPoint> & start_road,
+  const std::optional<RoadUnderPoint> & end_road, const double height_threshold_m)
+{
+  SegmentHeightClassification result;
+  if (!start_road || !end_road) {
+    return result;
+  }
+
+  result.start_road_z = start_road->road_z;
+  result.end_road_z = end_road->road_z;
+
+  if (!(height_threshold_m > 0.0)) {
+    return result;
+  }
+
+  const auto heights = calc_segment_height(segment, RoadUnderSegment{*start_road, *end_road});
+  if (!heights) {
+    return result;
+  }
+  if (heights->start_m >= height_threshold_m || heights->end_m >= height_threshold_m) {
+    return result;
+  }
+
+  result.height_class = BoundaryHeightClass::LOW;
+  return result;
+}
+
 std::optional<RoadUnderPoint> select_road_by_level(const std::vector<RoadUnderPoint> & candidates)
 {
   if (candidates.empty()) {
@@ -241,29 +281,44 @@ SegmentHeightClassification classify_segment(
   const lanelet::LaneletMap & lanelet_map, const Segment3d & segment,
   const double height_threshold_m)
 {
-  SegmentHeightClassification result;
-  const auto road = find_road_under_segment(lanelet_map, segment);
-  if (!road) {
-    return result;
+  return classify_from_roads(
+    segment, find_road_under_point(lanelet_map, segment.first),
+    find_road_under_point(lanelet_map, segment.second), height_threshold_m);
+}
+
+RoadUnderPointCache::RoadUnderPointCache(const lanelet::LaneletMap & lanelet_map)
+: lanelet_map_(&lanelet_map)
+{
+}
+
+size_t RoadUnderPointCache::PointKeyHash::operator()(const PointKey & key) const noexcept
+{
+  size_t seed = 0;
+  boost::hash_combine(seed, key.x_bits);
+  boost::hash_combine(seed, key.y_bits);
+  boost::hash_combine(seed, key.z_bits);
+  return seed;
+}
+
+std::optional<RoadUnderPoint> RoadUnderPointCache::find(
+  const autoware_utils_geometry::Point3d & query)
+{
+  const PointKey key{bits_of(query.x()), bits_of(query.y()), bits_of(query.z())};
+  const auto cached = cache_.find(key);
+  if (cached != cache_.end()) {
+    return cached->second;
   }
 
-  result.start_road_z = road->start.road_z;
-  result.end_road_z = road->end.road_z;
+  auto road = find_road_under_point(*lanelet_map_, query);
+  cache_.emplace(key, road);
+  return road;
+}
 
-  if (!(height_threshold_m > 0.0)) {
-    return result;
-  }
-
-  const auto heights = calc_segment_height(segment, *road);
-  if (!heights) {
-    return result;
-  }
-  if (heights->start_m >= height_threshold_m || heights->end_m >= height_threshold_m) {
-    return result;
-  }
-
-  result.height_class = BoundaryHeightClass::LOW;
-  return result;
+SegmentHeightClassification classify_segment(
+  RoadUnderPointCache & cache, const Segment3d & segment, const double height_threshold_m)
+{
+  return classify_from_roads(
+    segment, cache.find(segment.first), cache.find(segment.second), height_threshold_m);
 }
 
 }  // namespace autoware::boundary_departure_checker::boundary_height

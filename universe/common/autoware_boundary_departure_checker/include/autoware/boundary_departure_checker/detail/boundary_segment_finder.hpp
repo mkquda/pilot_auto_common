@@ -22,6 +22,7 @@
 
 #include <lanelet2_core/LaneletMap.h>
 
+#include <optional>
 #include <unordered_set>
 #include <vector>
 
@@ -51,15 +52,21 @@ bool is_closest_to_boundary_segment(
   const autoware_utils_geometry::Segment2d & ego_side_opposite_ref_segment);
 
 /**
- * @brief Check if a 3D boundary segment is vertically within the height range of the ego vehicle.
+ * @brief Check if a boundary segment is vertically within the height range of the ego vehicle.
+ * @details The road z under each end is compared with the trajectory point z. If a road z is
+ * missing, that end uses the segment z. The segment is kept when at least one end is closer than
+ * ego_height.
  * @param[in] boundary_segment 3D boundary segment to check
+ * @param[in] start_road_z road z under the start, empty if no road was found
+ * @param[in] end_road_z road z under the end, empty if no road was found
  * @param[in] ego_z_position vertical position of ego base
  * @param[in] ego_height height of ego vehicle
  * @return true if within height range
  */
 bool is_segment_within_ego_height(
-  const autoware_utils_geometry::Segment3d & boundary_segment, const double ego_z_position,
-  const double ego_height);
+  const autoware_utils_geometry::Segment3d & boundary_segment,
+  const std::optional<double> & start_road_z, const std::optional<double> & end_road_z,
+  const double ego_z_position, const double ego_height);
 
 /**
  * @brief Find closest boundary segments from R-tree.

@@ -501,6 +501,56 @@ TEST(UncrossableBoundaryUtilsTest, TestFindClosestBoundarySegmentsKeepsSegmentZ)
   EXPECT_DOUBLE_EQ(result.front().first.second.z(), 7.5);
 }
 
+TEST(UncrossableBoundaryUtilsTest, TestFindClosestKeepsFourMeterWallFromRoadZ)
+{
+  lanelet::LaneletMapPtr map = std::make_shared<lanelet::LaneletMap>();
+  lanelet::Point3d p1(lanelet::utils::getId(), -2.0, 2.0, 4.0);
+  lanelet::Point3d p2(lanelet::utils::getId(), 2.0, 2.0, 4.0);
+  lanelet::LineString3d ls(lanelet::utils::getId(), {p1, p2});
+  ls.attributes()[lanelet::AttributeName::Type] = "road_border";
+  map->add(ls);
+
+  SegmentWithIdx indexed{Segment2d{{-2.0, 2.0}, {2.0, 2.0}}, IdxForRTreeSegment{ls.id(), 0, 1}};
+  indexed.second.start_road_z = 0.0;
+  indexed.second.end_road_z = 0.0;
+  const UncrossableBoundariesRTree rtree(map, {indexed});
+
+  const Segment2d ego_left_side{{1.0, 1.0}, {-1.0, 1.0}};
+  const Segment2d ego_right_side{{1.0, -1.0}, {-1.0, -1.0}};
+  std::unordered_set<IdxForRTreeSegment, IdxForRTreeSegmentHash> unique_ids;
+
+  const auto result = boundary_segment_finder::find_closest_boundary_segments(
+    rtree, map, UncrossableBoundaryDepartureParam{}, ego_left_side, ego_right_side, 0.0, 2.5,
+    unique_ids);
+
+  ASSERT_EQ(result.size(), 1U);
+}
+
+TEST(UncrossableBoundaryUtilsTest, TestFindClosestSkipsBridgeFromRoadZ)
+{
+  lanelet::LaneletMapPtr map = std::make_shared<lanelet::LaneletMap>();
+  lanelet::Point3d p1(lanelet::utils::getId(), -2.0, 2.0, 0.5);
+  lanelet::Point3d p2(lanelet::utils::getId(), 2.0, 2.0, 0.5);
+  lanelet::LineString3d ls(lanelet::utils::getId(), {p1, p2});
+  ls.attributes()[lanelet::AttributeName::Type] = "road_border";
+  map->add(ls);
+
+  SegmentWithIdx indexed{Segment2d{{-2.0, 2.0}, {2.0, 2.0}}, IdxForRTreeSegment{ls.id(), 0, 1}};
+  indexed.second.start_road_z = 6.0;
+  indexed.second.end_road_z = 6.0;
+  const UncrossableBoundariesRTree rtree(map, {indexed});
+
+  const Segment2d ego_left_side{{1.0, 1.0}, {-1.0, 1.0}};
+  const Segment2d ego_right_side{{1.0, -1.0}, {-1.0, -1.0}};
+  std::unordered_set<IdxForRTreeSegment, IdxForRTreeSegmentHash> unique_ids;
+
+  const auto result = boundary_segment_finder::find_closest_boundary_segments(
+    rtree, map, UncrossableBoundaryDepartureParam{}, ego_left_side, ego_right_side, 0.0, 2.5,
+    unique_ids);
+
+  EXPECT_TRUE(result.empty());
+}
+
 DeparturePointPair make_departure_pair(
   const DepartureType departure_type, const double lat_dist, const double time_from_start)
 {

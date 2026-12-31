@@ -138,13 +138,17 @@ UncrossableSegmentsByHeight split_uncrossable_segments_by_height(
   const double height_threshold_m)
 {
   UncrossableSegmentsByHeight split;
+  boundary_height::RoadUnderPointCache cache(lanelet_map);
   for (const auto & segment : segments) {
     const auto classification = boundary_height::classify_segment(
-      lanelet_map, to_segment_3d(lanelet_map, segment.second), height_threshold_m);
+      cache, to_segment_3d(lanelet_map, segment.second), height_threshold_m);
+    auto indexed = segment;
+    indexed.second.start_road_z = classification.start_road_z;
+    indexed.second.end_road_z = classification.end_road_z;
     if (classification.height_class == boundary_height::BoundaryHeightClass::LOW) {
-      split.low.push_back(segment);
+      split.low.push_back(indexed);
     } else {
-      split.high.push_back(segment);
+      split.high.push_back(indexed);
     }
   }
   return split;

@@ -409,4 +409,22 @@ TEST(BoundaryHeightTest, QueryWellInsideLaneletDoesNotMatch)
   EXPECT_FALSE(result.start_road_z.has_value());
   EXPECT_FALSE(result.end_road_z.has_value());
 }
+
+TEST(BoundaryHeightTest, SharedEndpointCacheClassifiesAdjacentSegments)
+{
+  lanelet::LaneletMap map;
+  add_road_lanelet(map, 0.0, 0.0, "road");
+  RoadUnderPointCache cache(map);
+  const Segment3d first{{0.0, 1.5, 0.1}, {10.0, 1.5, 0.1}};
+  const Segment3d second{{10.0, 1.5, 0.1}, {20.0, 1.5, 0.1}};
+
+  const auto first_result = classify_segment(cache, first, k_height_threshold_m);
+  const auto second_result = classify_segment(cache, second, k_height_threshold_m);
+
+  EXPECT_EQ(first_result.height_class, BoundaryHeightClass::LOW);
+  EXPECT_EQ(second_result.height_class, BoundaryHeightClass::LOW);
+  ASSERT_TRUE(first_result.end_road_z.has_value());
+  ASSERT_TRUE(second_result.start_road_z.has_value());
+  EXPECT_NEAR(*first_result.end_road_z, *second_result.start_road_z, 1e-6);
+}
 }  // namespace autoware::boundary_departure_checker::boundary_height

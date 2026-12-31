@@ -109,7 +109,8 @@ struct UncrossableSegmentsByHeight
 /**
  * @brief Split uncrossable segments into high and low lists with classify_segment().
  * @details A threshold that is not more than 0.0, a failed road lookup, or an empty laneletLayer
- * puts the segment in the high list.
+ * puts the segment in the high list. Each indexed segment keeps the road z under its ends.
+ * Adjacent segments reuse the lookup of a shared endpoint.
  * @param[in] lanelet_map map used for the road lookup
  * @param[in] segments uncrossable segments to classify
  * @param[in] height_threshold_m height at or above which a segment is high [m]

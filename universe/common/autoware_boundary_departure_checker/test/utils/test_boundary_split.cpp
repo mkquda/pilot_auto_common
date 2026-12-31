@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include "autoware/boundary_departure_checker/detail/boundary_departure_evaluator.hpp"
+#include "autoware/boundary_departure_checker/detail/type_alias.hpp"
 #include "autoware/boundary_departure_checker/parameters.hpp"
 
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
@@ -118,5 +119,21 @@ TEST(BoundarySplitTest, ZeroThresholdEntersHighTree)
 
   EXPECT_TRUE(evaluator.low_rtree().empty());
   EXPECT_FALSE(evaluator.high_rtree().empty());
+}
+
+TEST(BoundarySplitTest, IndexedSegmentKeepsRoadZ)
+{
+  auto map = std::make_shared<lanelet::LaneletMap>();
+  add_road_border(*map, 0.0);
+  add_road_lanelet(*map);
+
+  const auto evaluator = create_evaluator(map, k_height_threshold_m);
+  const auto results = evaluator.low_rtree().query(Point2d{0.0, 2.0}, 1);
+
+  ASSERT_EQ(results.size(), 1U);
+  ASSERT_TRUE(results.front().second.start_road_z.has_value());
+  ASSERT_TRUE(results.front().second.end_road_z.has_value());
+  EXPECT_NEAR(*results.front().second.start_road_z, 0.0, 1e-6);
+  EXPECT_NEAR(*results.front().second.end_road_z, 0.0, 1e-6);
 }
 }  // namespace autoware::boundary_departure_checker

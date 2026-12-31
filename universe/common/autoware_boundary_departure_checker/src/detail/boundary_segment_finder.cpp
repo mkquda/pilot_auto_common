@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <optional>
 #include <unordered_set>
 #include <vector>
 
@@ -103,12 +104,14 @@ bool is_closest_to_boundary_segment(
 }
 
 bool is_segment_within_ego_height(
-  const autoware_utils_geometry::Segment3d & boundary_segment, const double ego_z_position,
-  const double ego_height)
+  const autoware_utils_geometry::Segment3d & boundary_segment,
+  const std::optional<double> & start_road_z, const std::optional<double> & end_road_z,
+  const double ego_z_position, const double ego_height)
 {
-  auto height_diff = std::min(
-    std::abs(boundary_segment.first.z() - ego_z_position),
-    std::abs(boundary_segment.second.z() - ego_z_position));
+  const auto start_z = start_road_z.value_or(boundary_segment.first.z());
+  const auto end_z = end_road_z.value_or(boundary_segment.second.z());
+  const auto height_diff =
+    std::min(std::abs(start_z - ego_z_position), std::abs(end_z - ego_z_position));
   return height_diff < ego_height;
 }
 
@@ -135,7 +138,9 @@ std::vector<Segment3dWithIdx> find_closest_boundary_segments(
 
     auto boundary_segment_3d = rtree.get_segment_3d_from_id(id);
 
-    if (!is_segment_within_ego_height(boundary_segment_3d, ego_z_position, ego_vehicle_height)) {
+    if (!is_segment_within_ego_height(
+          boundary_segment_3d, id.start_road_z, id.end_road_z, ego_z_position,
+          ego_vehicle_height)) {
       continue;
     }
 

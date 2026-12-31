@@ -21,7 +21,9 @@
 #include <lanelet2_core/primitives/Lanelet.h>
 #include <lanelet2_core/primitives/LineString.h>
 
+#include <cstdint>
 #include <optional>
+#include <unordered_map>
 
 namespace autoware::boundary_departure_checker::boundary_height
 {
@@ -140,6 +142,58 @@ struct SegmentHeightClassification
  */
 [[nodiscard]] SegmentHeightClassification classify_segment(
   const lanelet::LaneletMap & lanelet_map, const Segment3d & segment, double height_threshold_m);
+
+/**
+ * @brief Cache of road lookups keyed by the query point.
+ * @details Adjacent segments share an endpoint, so a map-load split can reuse that lookup.
+ */
+class RoadUnderPointCache
+{
+public:
+  /**
+   * @brief Construct a cache for one map.
+   * @param[in] lanelet_map map that holds the lanelets and their centerlines
+   */
+  explicit RoadUnderPointCache(const lanelet::LaneletMap & lanelet_map);
+
+  /**
+   * @brief Find the road under one query point, reusing a previous lookup of the same point.
+   * @param[in] query 3D query point
+   * @return associated road, or nullopt if no unique road level is found
+   */
+  [[nodiscard]] std::optional<RoadUnderPoint> find(const autoware_utils_geometry::Point3d & query);
+
+private:
+  struct PointKey
+  {
+    std::uint64_t x_bits{0};
+    std::uint64_t y_bits{0};
+    std::uint64_t z_bits{0};
+
+    [[nodiscard]] bool operator==(const PointKey & rhs) const noexcept
+    {
+      return x_bits == rhs.x_bits && y_bits == rhs.y_bits && z_bits == rhs.z_bits;
+    }
+  };
+
+  struct PointKeyHash
+  {
+    [[nodiscard]] size_t operator()(const PointKey & key) const noexcept;
+  };
+
+  const lanelet::LaneletMap * lanelet_map_;
+  std::unordered_map<PointKey, std::optional<RoadUnderPoint>, PointKeyHash> cache_;
+};
+
+/**
+ * @brief Classify a boundary segment as low or high, reusing cached road lookups.
+ * @param[in] cache road lookup cache for the same map
+ * @param[in] segment 3D boundary segment
+ * @param[in] height_threshold_m height at or above which a segment is high [m]
+ * @return height class and the road z under each end
+ */
+[[nodiscard]] SegmentHeightClassification classify_segment(
+  RoadUnderPointCache & cache, const Segment3d & segment, double height_threshold_m);
 
 }  // namespace autoware::boundary_departure_checker::boundary_height
 

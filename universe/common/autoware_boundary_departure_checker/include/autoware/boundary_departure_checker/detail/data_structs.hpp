@@ -34,6 +34,7 @@
 #include <lanelet2_core/LaneletMap.h>
 
 #include <limits>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -151,6 +152,8 @@ struct IdxForRTreeSegment
   lanelet::Id linestring_id{lanelet::InvalId};                   ///< ID of the linestring
   size_t segment_start_idx{std::numeric_limits<size_t>::max()};  ///< start index of the segment
   size_t segment_end_idx{std::numeric_limits<size_t>::max()};    ///< end index of the segment
+  std::optional<double> start_road_z;  ///< road z under the start, empty if no road was found
+  std::optional<double> end_road_z;    ///< road z under the end, empty if no road was found
 };
 
 /**

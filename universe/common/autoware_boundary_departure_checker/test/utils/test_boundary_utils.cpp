@@ -23,6 +23,7 @@
 #include <cmath>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace autoware::boundary_departure_checker
@@ -257,16 +258,34 @@ TEST(UncrossableBoundaryUtilsTest, TestIsSegmentWithinEgoHeight)
   // Arrange:
   const double ego_z = 0.0;
   const double ego_height = 2.5;
+  const std::optional<double> missing_road_z;
 
-  // Act & Assert:
+  // Act & Assert: a missing road z falls back to the segment z.
   Segment3d seg_within{{0.0, 0.0, 1.0}, {1.0, 0.0, 1.5}};
-  EXPECT_TRUE(boundary_segment_finder::is_segment_within_ego_height(seg_within, ego_z, ego_height));
+  EXPECT_TRUE(
+    boundary_segment_finder::is_segment_within_ego_height(
+      seg_within, missing_road_z, missing_road_z, ego_z, ego_height));
 
   Segment3d seg_above{{0.0, 0.0, 3.0}, {1.0, 0.0, 4.0}};
-  EXPECT_FALSE(boundary_segment_finder::is_segment_within_ego_height(seg_above, ego_z, ego_height));
+  EXPECT_FALSE(
+    boundary_segment_finder::is_segment_within_ego_height(
+      seg_above, missing_road_z, missing_road_z, ego_z, ego_height));
 
   Segment3d seg_below{{0.0, 0.0, -3.0}, {1.0, 0.0, -4.0}};
-  EXPECT_FALSE(boundary_segment_finder::is_segment_within_ego_height(seg_below, ego_z, ego_height));
+  EXPECT_FALSE(
+    boundary_segment_finder::is_segment_within_ego_height(
+      seg_below, missing_road_z, missing_road_z, ego_z, ego_height));
+
+  // A 4 m wall keeps its road at z = 0.0, so it stays inside the ego height.
+  Segment3d wall{{0.0, 0.0, 4.0}, {1.0, 0.0, 4.0}};
+  EXPECT_TRUE(
+    boundary_segment_finder::is_segment_within_ego_height(wall, 0.0, 0.0, ego_z, ego_height));
+
+  // A bridge road at z = 6.0 is skipped even if the border z is close to ego.
+  Segment3d bridge_border{{0.0, 0.0, 0.5}, {1.0, 0.0, 0.5}};
+  EXPECT_FALSE(
+    boundary_segment_finder::is_segment_within_ego_height(
+      bridge_border, 6.0, 6.0, ego_z, ego_height));
 }
 
 // ==============================================================================
