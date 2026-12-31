@@ -7,6 +7,7 @@ autoware_package()
 ament_auto_add_library(utils SHARED
   src/detail/conversion.cpp
   src/detail/geometry_projection.cpp
+  src/detail/boundary_height.cpp
   src/detail/uncrossable_boundaries_rtree.cpp
   src/detail/boundary_segment_finder.cpp
   src/detail/severity_evaluator.cpp
